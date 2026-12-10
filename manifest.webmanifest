@@ -1,0 +1,18 @@
+{
+  "name": "Ma Cuisine — 96 recettes",
+  "short_name": "Ma Cuisine",
+  "description": "Mes recettes, menus, courses et suivi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7f5",
+  "theme_color": "#113f32",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
