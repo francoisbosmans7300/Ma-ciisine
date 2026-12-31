@@ -24,7 +24,7 @@ function required(){let lines=[],pending=[];for(const day of days())for(const me
 function shop(){const n=required(),out=[],seen=new Set();for(const t of aggregate(n.lines)){const key=slug(t.name),s=stock()[key];seen.add(key);const compatible=s&&group(s.unit)===t.type;const shortage=Math.max(0,t.total+(compatible?base(s.min,s.unit):0)-(compatible?base(s.qty,s.unit):0));if(shortage>0.0001){const unit=compatible?s.unit:t.unit;out.push({name:t.name,qty:unbase(shortage,unit),unit,reason:"Menus et seuil"})}}for(const [k,s] of Object.entries(stock()))if(!seen.has(k)&&Number(s.qty)<Number(s.min))out.push({name:s.name,qty:s.min-s.qty,unit:s.unit,reason:"Seuil minimum"});return {out,pending:n.pending}}
 function htmlSel(options,sel){return options.map(o=>'<option value="'+e(o)+'" '+(o===sel?"selected":"")+'>'+e(o)+'</option>').join("")}
 function category(r){const n=slug(r.name);if(/soupe|veloute|potage|harira/.test(n))return "Soupes";if(/merguez|chipolata|cordon.bleu|chorizo|coppa|salami|jambon/.test(n))return "Charcuterie";if(/dinde|paupiette|gyros|korma/.test(n))return "Dinde";if(/boeuf|steak|boulette|kefta|stroganoff|bulgogi|yakiniku|tajine/.test(n))return "Bœuf";if(/poulet|chicken|yakitori|vol.au.vent|tandoori/.test(n))return "Poulet";return "Autres"}
-function inventory(){const arr=Object.values(stock()).sort((a,b)=>a.name.localeCompare(b.name,"fr"));return '<h2>📦 Stocks</h2><p class="muted">Bordure rouge : quantité au seuil ou péremption dans trois jours.</p><section class="card"><h3>Ajouter ou modifier un aliment</h3><label>Nom exact<input id="ciName" class="input" placeholder="Farine"></label><div class="row"><label>Quantité<input id="ciQty" class="input" type="number" step="any" min="0" value="0"></label><label>Unité<select id="ciUnit" class="select">'+htmlSel(U,"g")+'</select></label></div><div class="row"><label>Seuil minimum<input id="ciMin" class="input" type="number" step="any" min="0" value="0"></label><label>Emplacement<select id="ciLoc" class="select">'+htmlSel(PL,"Armoire")+'</select></label></div><label>Péremption (facultative)<input id="ciExp" class="input" type="date"></label><p><button class="btn primary" onclick="cuisine.store()">Enregistrer</button></p><p class="muted">Enregistrer à nouveau le même nom remplace tous ses champs.</p></section><div class="grid">'+arr.map(s=>{const warning=s.qty<=s.min||(s.expiry&&s.expiry<=add(today(),3));return '<section class="card '+(warning?"ci-red":"")+'"><div class="row between"><strong>'+e(s.name)+'</strong><b>'+fmt(s.qty)+' '+e(s.unit)+'</b></div><p class="muted">'+e(s.location)+' • seuil '+fmt(s.min)+' '+e(s.unit)+(s.expiry?' • '+e(s.expiry):"")+'</p><button class="btn" data-key="'+e(slug(s.name))+'" onclick="cuisine.editStock(this.dataset.key)">Modifier</button></section>'}).join("")+'</div>'}
+function inventory(){const arr=Object.values(stock()).sort((a,b)=>a.name.localeCompare(b.name,"fr"));return '<h2>📦 Stocks</h2><section class="card"><h3>Ajouter un produit par code-barres</h3><button class="btn primary" onclick="cuisine.scan()">📷 Scanner un code-barres</button><p class="muted">Caméra arrière ou saisie manuelle. Nom et quantité du paquet proposés via Open Food Facts, à vérifier avant enregistrement.</p><p id="ciScanStatus" class="muted" role="status"></p></section><p class="muted">Bordure rouge : quantité au seuil ou péremption dans trois jours.</p><section class="card"><h3>Ajouter ou modifier un aliment</h3><label>Nom exact<input id="ciName" class="input" placeholder="Farine"></label><label>Code-barres (facultatif)<input id="ciBarcode" class="input" inputmode="numeric" placeholder="EAN / UPC" maxlength="24"></label><label class="row"><input id="ciAddToStock" type="checkbox" checked> Ajouter la quantité scannée au stock déjà présent (si unité compatible)</label><div class="row"><label>Quantité<input id="ciQty" class="input" type="number" step="any" min="0" value="0"></label><label>Unité<select id="ciUnit" class="select">'+htmlSel(U,"g")+'</select></label></div><div class="row"><label>Seuil minimum<input id="ciMin" class="input" type="number" step="any" min="0" value="0"></label><label>Emplacement<select id="ciLoc" class="select">'+htmlSel(PL,"Armoire")+'</select></label></div><label>Péremption (facultative)<input id="ciExp" class="input" type="date"></label><p><button class="btn primary" onclick="cuisine.store()">Enregistrer</button></p><p class="muted">Enregistrer à nouveau le même nom remplace tous ses champs.</p></section><div class="grid">'+arr.map(s=>{const warning=s.qty<=s.min||(s.expiry&&s.expiry<=add(today(),3));return '<section class="card '+(warning?"ci-red":"")+'"><div class="row between"><strong>'+e(s.name)+'</strong><b>'+fmt(s.qty)+' '+e(s.unit)+'</b></div><p class="muted">'+e(s.location)+' • seuil '+fmt(s.min)+' '+e(s.unit)+(s.expiry?' • '+e(s.expiry):"")+'</p><button class="btn" data-key="'+e(slug(s.name))+'" onclick="cuisine.editStock(this.dataset.key)">Modifier</button></section>'}).join("")+'</div>'}
 function recipeEditor(){const r=get(editor),v=details()[editor]||{};return '<section id="ciEdit" class="card"><h3>'+(r?"Modifier la recette":"Nouvelle recette")+'</h3><label>Nom<input class="input" id="crName" value="'+e(r?.name||"")+'" '+(r&&!r.custom?"readonly":"")+'></label><p class="muted">Description initiale : '+e(r?.ingredients||"")+'</p><p class="ci-alert">Les anciennes recettes donnent des poids cuits. Pour calculer les achats, encode les ingrédients en poids réellement prélevés du stock.</p><label>Ingrédients : une ligne par ingrédient<textarea id="crLines" class="textarea" placeholder="200 farine&#10;150 g filet de poulet&#10;1 pièce mozzarella">'+e(v.text||"")+'</textarea></label><p class="muted">Le nom doit être identique au stock ; sans unité, celle du stock sera utilisée.</p><label>Préparation<textarea id="crSteps" class="textarea">'+e(v.steps||r?.steps||"")+'</textarea></label><p class="row"><button class="btn primary" onclick="cuisine.storeRecipe()">Valider les ingrédients</button><button class="btn" onclick="cuisine.closeRecipe()">Fermer</button></p></section>'}
 function recipes(){const a=all().filter(r=>(cat==="Toutes"||category(r)===cat)&&(!search||slug(r.name).includes(slug(search))));return '<h2>📖 Recettes ('+all().length+')</h2><div class="week">'+CATS.map(x=>'<button class="chip '+(cat===x?"on":"")+'" data-cat="'+e(x)+'" onclick="cuisine.filter(this.dataset.cat)">'+e(x)+'</button>').join("")+'</div><input id="ciSearch" class="input" placeholder="Rechercher..." value="'+e(search)+'" oninput="cuisine.search(this.value)"><p><button class="btn primary" onclick="cuisine.newRecipe()">+ Ajouter une recette</button></p>'+(editor!==null?recipeEditor():"")+'<div id="ciList" class="grid">'+a.map(r=>'<section class="card"><div class="row between"><b>'+e(r.name)+'</b><span class="tag">'+e(category(r))+'</span></div><p class="muted">'+e(r.ingredients)+'</p><p class="'+(rows(r.id)?"ci-good":"ci-alert")+'">'+(rows(r.id)?"✓ Ingrédients reliés au stock":"À relier au stock")+'</p><button class="btn" data-id="'+r.id+'" onclick="cuisine.openRecipe(this.dataset.id)">Voir / préparer</button></section>').join("")+'</div>'}
 function recipeOptions(id){return '<option value="0">Rien de prévu</option>'+all().map(r=>'<option value="'+r.id+'" '+(id===r.id?"selected":"")+'>'+e(r.name)+'</option>').join("")}
@@ -35,14 +35,173 @@ function options(){return '<h2>💾 Copie de sauvegarde</h2><section class="card
 function reNav(){q("#nav").innerHTML=[["menu","📅 Menus"],["stocks","📦 Stocks"],["recettes","📖 Recettes"],["courses","🛒 Courses"],["suivi","🔥 Calories"],["options","💾 Copie"]].map(x=>'<button class="'+(state.tab===x[0]?"on":"")+'" data-tab="'+x[0]+'" onclick="setTab(this.dataset.tab)">'+x[1]+'</button>').join("")}
 function reRender(){reNav();q("#root").innerHTML=({menu:menus,stocks:inventory,recettes:recipes,courses:courses,suivi:renderTracking,options:options})[state.tab]()}
 window.cuisine={
+scan(){beginBarcodeScan()},lookupBarcode(code){return lookupBarcode(code)},
 filter(x){cat=x;render()},search(x){search=x;let div=q("#ciList");if(div){let pos=q("#ciSearch").selectionStart;reRender();q("#ciSearch").focus();q("#ciSearch").setSelectionRange(pos,pos)}},
-store(){const name=q("#ciName").value.trim(),qty=Number(q("#ciQty").value),min=Number(q("#ciMin").value),unit=q("#ciUnit").value;if(!name||!Number.isFinite(qty)||qty<0||!Number.isFinite(min)||min<0)return alert("Nom et quantités invalides.");stock()[slug(name)]={name,qty,unit,min,location:q("#ciLoc").value,expiry:q("#ciExp").value};save();render()},
-editStock(key){const s=stock()[key];if(!s)return;q("#ciName").value=s.name;q("#ciQty").value=s.qty;q("#ciUnit").value=s.unit;q("#ciMin").value=s.min;q("#ciLoc").value=s.location;q("#ciExp").value=s.expiry||"";q("#ciName").scrollIntoView({behavior:"smooth"})},
+store(){const name=q("#ciName").value.trim(),qty=Number(q("#ciQty").value),min=Number(q("#ciMin").value),unit=q("#ciUnit").value,code=(q("#ciBarcode")?.value||"").replace(/\D/g,"");if(!name||!Number.isFinite(qty)||qty<0||!Number.isFinite(min)||min<0)return alert("Nom et quantités invalides.");const previous=stock()[slug(name)],add=!!q("#ciAddToStock")?.checked&&!!previous&&group(previous.unit)===group(unit);const finalQty=add?Number((qty+unbase(base(previous.qty,previous.unit),unit)).toFixed(3)):qty;stock()[slug(name)]={name,qty:finalQty,unit,min,location:q("#ciLoc").value,expiry:q("#ciExp").value,code};save();render()},
+editStock(key){const s=stock()[key];if(!s)return;q("#ciName").value=s.name;q("#ciQty").value=s.qty;q("#ciUnit").value=s.unit;q("#ciMin").value=s.min;q("#ciLoc").value=s.location;q("#ciExp").value=s.expiry||"";q("#ciBarcode").value=s.code||"";q("#ciAddToStock").checked=false;q("#ciName").scrollIntoView({behavior:"smooth"})},
 newRecipe(){editor=0;render()},openRecipe(id){editor=Number(id);render();q("#ciEdit")?.scrollIntoView({behavior:"smooth"})},closeRecipe(){editor=null;render()},
 storeRecipe(){const name=q("#crName").value.trim(),text=q("#crLines").value.trim(),steps=q("#crSteps").value.trim();if(!name||!text)return alert("Nom et ingrédients obligatoires.");const tmp=text.split(/\r?\n/).filter(Boolean).map(s=>s.trim().match(/^(\d+(?:[,.]\d+)?)\s*(kg|g|ml|l|pièces?|pcs?|unités?)?\s+(.+)$/i));if(tmp.some(x=>!x))return alert("Une ligne est invalide. Ex. 200 g farine.");const unknown=tmp.map(x=>x[3].trim()).filter(name=>!stock()[slug(name)]);if(unknown.length)return alert("Ajouter d’abord ces produits dans Stocks : "+unknown.join(", "));if(!editor){editor=Math.max(96,...custom().map(x=>x.id))+1;custom().push({id:editor,name,ingredients:text,steps,protein:0,cost:0,custom:true})}else if(get(editor)?.custom){Object.assign(get(editor),{name,ingredients:text,steps})}details()[editor]={text,steps,checked:true};editor=null;save();render()},
 changeMenu(day,meal,id){setplan(day,meal,"recipe",id)},adults(day,meal,n){setplan(day,meal,"adults",n)},
 cook(day,meal){const p=plan(day,meal),a=needs(day,meal);if(!p.recipe||p.cooked||a.pending)return;const totals=aggregate(a.items),notEnough=totals.filter(t=>{const s=stock()[slug(t.name)];return !s||group(s.unit)!==t.type||base(s.qty,s.unit)+0.00001<t.total});if(notEnough.length)return alert("Stock insuffisant : "+notEnough.map(x=>x.name).join(", "));if(!confirm("Cuisinée ? Les ingrédients seront déduits du stock."))return;for(const t of totals){let s=stock()[slug(t.name)];s.qty=Math.max(0,Number((s.qty-unbase(t.total,s.unit)).toFixed(3)))}setplan(day,meal,"cooked",true)},
 buyAuto(i){bought(shop().out[i])},buyManual(i){const x=manual()[i];if(x)bought(x,x.id)},addManual(){const name=q("#cmName").value.trim(),qty=Number(q("#cmQty").value);if(!name||!Number.isFinite(qty)||qty<=0)return alert("Article et quantité obligatoires.");manual().push({id:Date.now()+"-"+Math.random(),name,qty,unit:q("#cmUnit").value});save();render()},removeManual(i){S.cuisineManual=manual().filter((x,j)=>i!==j);save();render()}
 };
+
+/* Barcode scan (camera) and Open Food Facts product lookup.
+   No personal inventory is sent: only the scanned code goes to Open Food Facts. */
+let barcodeSession=null;
+function barcodeValid(raw){const code=String(raw||"").replace(/[^0-9]/g,"");return code.length>=6&&code.length<=18?code:""}
+function barcodeMessage(message){const el=document.getElementById("ciScanStatus");if(el)el.textContent=message}
+function barcodeWeight(quantity){
+  const s=String(quantity||"").toLowerCase().replace(/,/g,".");
+  let m=s.match(/(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(kg|g|ml|l)\b/i);
+  let num,unit;
+  if(m){num=Number(m[1])*Number(m[2]);unit=m[3]}
+  else {m=s.match(/(\d+(?:\.\d+)?)\s*(kg|g|ml|l)\b/i);if(!m)return null;num=Number(m[1]);unit=m[2]}
+  if(!Number.isFinite(num)||num<=0)return null;
+  if(unit==="l")unit="L";
+  return {qty:Number(num.toFixed(3)),unit};
+}
+function scanClose(){
+ const ses=barcodeSession;
+ if(!ses)return;
+ ses.closed=true;barcodeSession=null;
+ if(ses.stream){for(const tr of ses.stream.getTracks())tr.stop()}
+ if(ses.reader){try{ses.reader.stop().catch(()=>{}).finally(()=>ses.reader.clear().catch(()=>{}))}catch(e){}}
+ const modal=document.getElementById("barcodeModal");if(modal)modal.remove();
+}
+function scanInfo(t){const el=document.getElementById("barcodeInfo");if(el)el.textContent=t}
+function scanModal(){
+ scanClose();
+ const div=document.createElement("div");
+ div.id="barcodeModal";
+ div.setAttribute("role","dialog");
+ div.setAttribute("aria-label","Scanner le code-barres d'un produit");
+ div.style.cssText="position:fixed;inset:0;z-index:1000;background:#0c1a17eb;display:flex;align-items:center;justify-content:center;padding:12px";
+ div.innerHTML='<section style="background:white;color:#16372c;padding:18px;border-radius:20px;max-width:480px;width:100%;max-height:92vh;overflow:auto"><div style="display:flex;align-items:center;justify-content:space-between"><strong>📷 Scanner le code-barres</strong><button class="btn" type="button" id="barcodeClose">Fermer ✕</button></div><p class="muted">Autorise la caméra. Place les barres horizontales au centre de l’image, avec une bonne lumière.</p><video id="barcodeVideo" playsinline muted autoplay style="display:none;width:100%;max-height:260px;object-fit:cover;border-radius:12px;background:#142b22"></video><div id="barcodeReader" style="width:100%;max-height:300px;overflow:auto"></div><p id="barcodeInfo" class="muted" role="status">Ouverture du lecteur…</p><label>Ou saisir le code manuellement<input id="barcodeNumber" class="input" inputmode="numeric" autocomplete="off" placeholder="Ex. 3017620422003"></label><button class="btn primary" type="button" id="barcodeSubmit">Rechercher ce code</button></section>';
+ document.body.appendChild(div);
+ div.querySelector("#barcodeClose").addEventListener("click",scanClose);
+ div.querySelector("#barcodeSubmit").addEventListener("click",()=>lookupBarcode(div.querySelector("#barcodeNumber").value));
+ return div;
+}
+function scanDetected(code){
+ const value=barcodeValid(code);
+ if(!value||!barcodeSession||barcodeSession.closed)return;
+ scanClose();
+ lookupBarcode(value);
+}
+async function scriptHtml5Qrcode(){
+ if(window.Html5Qrcode)return true;
+ return new Promise(resolve=>{
+   const script=document.createElement("script");
+   script.src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
+   script.async=true;
+   script.onload=()=>resolve(!!window.Html5Qrcode);
+   script.onerror=()=>resolve(false);
+   document.head.appendChild(script);
+ });
+}
+async function scanWithFallback(ses){
+ if(ses.closed)return;
+ scanInfo("Chargement du lecteur compatible Android…");
+ const loaded=await scriptHtml5Qrcode();
+ if(ses.closed)return;
+ if(!loaded){
+   scanInfo("Caméra non disponible automatiquement. Saisis les chiffres du code-barres ci-dessous.");
+   return;
+ }
+ try{
+   const video=document.getElementById("barcodeVideo");if(video)video.style.display="none";
+   const scanner=new window.Html5Qrcode("barcodeReader",{verbose:false});
+   ses.reader=scanner;
+   await scanner.start({facingMode:"environment"},{fps:8,aspectRatio:1.777},value=>scanDetected(value),()=>{});
+   if(ses.closed){try{await scanner.stop()}catch(e){}}
+   else scanInfo("Caméra active : vise le code-barres.");
+ }catch(e){scanInfo("Impossible d'utiliser la caméra. Saisis le code-barres manuellement.")}
+}
+async function beginBarcodeScan(){
+ if(!navigator.mediaDevices?.getUserMedia||!window.isSecureContext){
+   const el=scanModal();scanInfo("Le scan demande Chrome en HTTPS. Saisis le code-barres manuellement.");
+   barcodeSession={closed:false,stream:null,reader:null};return;
+ }
+ scanModal();
+ const ses={closed:false,stream:null,reader:null};
+ barcodeSession=ses;
+ let detector;
+ try{
+   if(typeof BarcodeDetector!=="undefined"){
+     const supported=typeof BarcodeDetector.getSupportedFormats==="function"?await BarcodeDetector.getSupportedFormats():["ean_13","ean_8","upc_a","upc_e","code_128"];
+     const wanted=["ean_13","ean_8","upc_a","upc_e","code_128"].filter(x=>supported.includes(x));
+     if(wanted.length)detector=new BarcodeDetector({formats:wanted});
+   }
+ }catch(e){detector=null}
+ if(ses.closed)return;
+ if(!detector)return scanWithFallback(ses);
+ try{
+   ses.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
+   if(ses.closed){ses.stream.getTracks().forEach(x=>x.stop());return}
+   const video=document.getElementById("barcodeVideo");
+   if(!video){scanClose();return}
+   video.style.display="block";video.srcObject=ses.stream;
+   await video.play();
+   scanInfo("Caméra active : place le code-barres au centre.");
+   const loop=async()=>{
+     if(ses.closed||barcodeSession!==ses)return;
+     try{
+       const found=await detector.detect(video);
+       const code=found?.find(x=>barcodeValid(x.rawValue))?.rawValue;
+       if(code){scanDetected(code);return}
+     }catch(e){if(ses.stream){ses.stream.getTracks().forEach(x=>x.stop());ses.stream=null}return scanWithFallback(ses)}
+     if(!ses.closed)setTimeout(loop,180);
+   };
+   loop();
+ }catch(e){
+   if(ses.stream){ses.stream.getTracks().forEach(x=>x.stop());ses.stream=null}
+   if(!ses.closed)scanWithFallback(ses);
+ }
+}
+async function lookupBarcode(raw){
+ const code=barcodeValid(raw);
+ if(!code){scanInfo("Code invalide : saisis entre 6 et 18 chiffres.");barcodeMessage("Code-barres invalide.");return}
+ scanClose();
+ if(state.tab!=="stocks"){state.tab="stocks";render()}
+ const field=document.getElementById("ciBarcode");
+ if(field)field.value=code;
+ barcodeMessage("Recherche du produit "+code+"…");
+ try{
+   const response=await fetch("https://world.openfoodfacts.org/api/v2/product/"+encodeURIComponent(code)+".json?fields=code,product_name,product_name_fr,brands,quantity",{headers:{Accept:"application/json"}});
+   if(!response.ok)throw Error("Réponse "+response.status);
+   const data=await response.json();
+   if(Number(data.status)!==1||!data.product){
+     barcodeMessage("Produit non répertorié dans Open Food Facts. Code enregistré : complète le nom et la quantité.");
+     return;
+   }
+   const p=data.product;
+   const name=String(p.product_name_fr||p.product_name||"").trim();
+   const brand=String(p.brands||"").split(",")[0].trim();
+   if(name){
+     const fullName=brand&&!name.toLowerCase().includes(brand.toLowerCase())?name+" — "+brand:name;
+     const input=document.getElementById("ciName");if(input)input.value=fullName;
+   }
+   const w=barcodeWeight(p.quantity);
+   if(w){
+     const u=document.getElementById("ciUnit"),n=document.getElementById("ciQty");
+     if(u)u.value=w.unit;
+     if(n)n.value=w.qty;
+   }
+   const already=stock()[slug(document.getElementById("ciName")?.value||"")];
+   const loc=document.getElementById("ciLoc"),min=document.getElementById("ciMin"),expire=document.getElementById("ciExp");
+   if(already){
+     if(loc)loc.value=already.location;
+     if(min)min.value=already.min;
+     if(expire)expire.value=already.expiry||"";
+   }
+   const add=document.getElementById("ciAddToStock");if(add)add.checked=true;
+   barcodeMessage("Produit trouvé : "+(name||"nom à compléter")+". "+(w?"Quantité du paquet proposée : "+w.qty+" "+w.unit+". ":"Quantité à saisir. ")+"Vérifie les champs puis appuie sur Enregistrer.");
+   document.getElementById("ciName")?.scrollIntoView({behavior:"smooth",block:"center"});
+ }catch(e){
+   barcodeMessage("Recherche en ligne indisponible. Le code est conservé ; renseigne le nom et la quantité manuellement.");
+ }
+}
+
 nav=reNav;render=reRender;openRecipe=id=>{editor=Number(id);setTab("recettes")};render();
 })();
